@@ -6,27 +6,30 @@
       "type": "pwa-node",
       "request": "launch",
       "noDebug": true,
+      "preLaunchTask": "Build (CMake preset Debug, parallel 10)",
       "cwd": "${workspaceFolder}",
       "runtimeExecutable": "cmd.exe",
-      "runtimeArgs": ["/d", "/c", "cmake --fresh --preset Debug && cmake --build --preset Debug --parallel 10"]
+      "runtimeArgs": ["/d", "/c", "echo Build finished."]
     },
     {
       "name": "Run (build + flash, no debug)",
       "type": "pwa-node",
       "request": "launch",
       "noDebug": true,
+      "preLaunchTask": "Build (CMake preset Debug, parallel 10)",
       "cwd": "${workspaceFolder}",
       "runtimeExecutable": "cmd.exe",
       "runtimeArgs": [
         "/d",
         "/c",
-        "cmake --fresh --preset Debug && cmake --build --preset Debug --parallel 10 && call .\\run_flash.cmd"
+        "call .\\run_flash.cmd"
       ]
     },
     {
       "name": "Debug (OpenOCD + DAPLink)",
       "type": "cortex-debug",
       "request": "launch",
+      "preLaunchTask": "Build (CMake preset Debug, parallel 10)",
       "servertype": "openocd",
       "cwd": "${workspaceFolder}",
       "executable": "${workspaceFolder}/build/Debug/BASIC.elf",

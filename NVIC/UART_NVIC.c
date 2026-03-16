@@ -1,7 +1,7 @@
 #include "UART_NVIC.h"
 #include "system.h"
 
-// 各串口接收的数据包（每个通道一个缓冲）
+// 接收包定义（每个串口独立）
 Serial_RxPacket RXdata[4] = {0};
 Serial_RxPacket RXdata_2[4] = {0};
 Serial_RxPacket RXdata_3[4] = {0};
@@ -9,7 +9,7 @@ Serial_RxPacket RXdata_4[4] = {0};
 Serial_RxPacket RXdata_5[4] = {0};
 Serial_RxPacket RXdata_6[4] = {0};
 
-// 各串口当前帧状态
+// 帧状态
 FrameState uart1_frame_state = WAIT_FRAME_HEAD;
 FrameState uart2_frame_state = WAIT_FRAME_HEAD;
 FrameState uart3_frame_state = WAIT_FRAME_HEAD;
@@ -25,7 +25,7 @@ static uint8_t uart4_temp_frame_buffer[RX_BUFFER_SIZE];
 static uint8_t uart5_temp_frame_buffer[RX_BUFFER_SIZE];
 static uint8_t uart6_temp_frame_buffer[RX_BUFFER_SIZE];
 
-// 当前帧索引（记录已接收字节数）
+// 当前帧索引（必须在帧结束/丢弃时清零！）
 static uint16_t uart1_current_frame_index = 0;
 static uint16_t uart2_current_frame_index = 0;
 static uint16_t uart3_current_frame_index = 0;
@@ -64,9 +64,9 @@ void UART_DMA_Init(void)
     __HAL_UART_ENABLE_IT(&huart6, UART_IT_IDLE);
 }
 
-// 解析带帧头+帧尾的协议，适用于 USART1/3
-// byte: 当前接收字节  head: 帧头  tail: 帧尾  temp_buf: 临时帧缓冲
-// index: 当前帧长度  state: 帧状态  pkt: 接收包数组  idx: 使用的包下标
+// 带帧头+帧尾的解析器（用于 USART1～3）
+//byte: 当前处理的字节  head: 帧头  tail: 帧尾  temp_buf: 临时帧缓冲区 
+//index: 当前帧索引  state: 帧状态机 pkt: 接收包数组 idx: 使用的接收包索引
 static void parse_with_head_tail(
     uint8_t byte, uint8_t head, uint8_t tail,
     uint8_t *temp_buf, uint16_t *index, FrameState *state,
@@ -83,7 +83,7 @@ static void parse_with_head_tail(
         }
         break;
     case WAIT_FRAME_DATA:
-        if (byte == head) // 防止连续多个帧头，只以最新的为准
+        if (byte == head) //防止出现多个帧头，以最后的一个为准
         {
             temp_buf[0] = byte;
             *index = 1;
@@ -115,7 +115,7 @@ static void parse_with_head_tail(
     }
 }
 
-// 解析无帧头、仅靠帧尾的协议，适用于 UART4/5/6
+// 无帧头、仅帧尾的解析器（用于 UART4/5/6）
 static void parse_no_head(
     uint8_t byte, uint8_t tail,
     uint8_t *temp_buf, uint16_t *index, FrameState *state,
@@ -162,15 +162,15 @@ static void parse_no_head(
     }
 }
 
-// 解析固定帧头 + 固定长度的协议，适用于 Modbus 设备
+// 仅帧头 + 固定长度解析器（用于 Modbus 类设备）
 static void parse_fixed_head_fixed_len(
     uint8_t byte,
-    uint8_t *temp_buf,          // 临时接收缓冲（最长 7 字节）
-    uint16_t *index,            // 当前已接收字节数
-    uint8_t *frame_valid,       // 帧是否有效标志（根据前 3 字节判断）
+    uint8_t *temp_buf,          // 临时缓冲区（至少7字节）
+    uint16_t *index,            // 当前接收索引
+    uint8_t *frame_valid,       // 帧是否有效标志（由前3字节决定）
     Serial_RxPacket *pkt,
     int idx,
-    uint16_t fixed_len)         // 固定帧长度
+    uint16_t fixed_len)         // 固定帧长
 {
     if (*index == 0)
     {
@@ -179,19 +179,19 @@ static void parse_fixed_head_fixed_len(
         {
             temp_buf[0] = byte;
             *index = 1;
-            *frame_valid = 0; // 标记为无效帧
+            *frame_valid = 0; // 先设为无效
         }
-        // 其他字节丢弃
+        // 否则忽略
     }
     else
     {
-        // 已经收到帧头，继续接收
+        // 已经收到帧头，继续收
         if (*index < fixed_len)
         {
             temp_buf[*index] = byte;
             (*index)++;
 
-            // 收到第 3 个字节时判断是否为合法 Modbus 帧
+            // 收到第3字节时，判断是否为合法 Modbus 帧
             if (*index == 3)
             {
                 if (temp_buf[1] == 0x03 && temp_buf[2] == 0x02)
@@ -200,37 +200,37 @@ static void parse_fixed_head_fixed_len(
                 }
                 else
                 {
-                    *frame_valid = 0; // 非法帧，后续仍然接收但标记无效
+                    *frame_valid = 0; // 无效，但继续收完避免错位
                 }
             }
 
-            // 接收满 fixed_len 字节
+            // 收满 fixed_len 字节
             if (*index >= fixed_len)
             {
                 if (*frame_valid)
                 {
-                    // 只解析距离值（第 4、5 字节）
+                    // 只提取距离（第4、5字节）
                     distance = (temp_buf[3] << 8) | temp_buf[4];
                     memcpy(pkt[idx].Rx2, temp_buf, fixed_len);
                     pkt[idx].number_finall = fixed_len;
                     pkt[idx].rx_finall_flag = 1;
                 }
 
-                // 重置状态机
+                // 重置状态
                 *index = 0;
                 *frame_valid = 0;
             }
         }
         else
         {
-            // 长度溢出，丢弃本帧
+            // 超长？重置
             *index = 0;
             *frame_valid = 0;
         }
     }
 }
 
-// IDLE 中断回调接口，在 stm32f4xx_it.c 中调用
+// IDLE 中断回调（由 stm32f4xx_it.c 调用）
 void UART_IDLE_Callback(UART_HandleTypeDef *huart, uint8_t *buf, uint16_t size)
 {
     for (uint16_t i = 0; i < size; i++)
@@ -264,19 +264,20 @@ void UART_IDLE_Callback(UART_HandleTypeDef *huart, uint8_t *buf, uint16_t size)
                           RXdata_4, 1);
             if (RXdata_4[1].rx_finall_flag)
             {
-                // 把 Rx2 数据同步到 Rx
+                // 同步 Rx2 → Rx
                 memcpy(RXdata_4[1].Rx, RXdata_4[1].Rx2, RXdata_4[1].number_finall);
                 RXdata_4[1].number = (uint8_t)RXdata_4[1].number_finall;
+                zdt_stop_read();
             }
         }
         else if (huart->Instance == UART5)
         {
-            parse_no_head(byte, 0x6D, // 仅以帧尾 0x6D 作为结束，没有帧头
+            parse_no_head(byte, 0x6D, // ← 仅帧尾 0x6D，无帧头！
                           uart5_temp_frame_buffer, &uart5_current_frame_index, &uart5_frame_state,
                           RXdata_5, 1);
             if (RXdata_5[1].rx_finall_flag)
             {
-                // 同步 Rx2 到 Rx，供业务层使用
+                // 同步 Rx2 → Rx，供其他模块使用
                 memcpy(RXdata_5[1].Rx, RXdata_5[1].Rx2, RXdata_5[1].number_finall);
                 RXdata_5[1].number = (uint8_t)RXdata_5[1].number_finall;
             }
@@ -297,11 +298,11 @@ void UART_IDLE_Callback(UART_HandleTypeDef *huart, uint8_t *buf, uint16_t size)
 
 void parse_uart_frames(void)
 {
-    // 预留：集中处理在 IDLE 回调中解析出的帧
+    // 解析已在 IDLE 回调中完成
 }
 
 void main_loop(void)
 {
     parse_uart_frames();
-    process_uart_data(); // 在uart_execute.c 实现
+    process_uart_data(); // 在 uart_execute.c 中实现
 }

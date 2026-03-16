@@ -16,10 +16,10 @@
       "problemMatcher": []
     },
     {
-      "label": "Configure (CMake preset Debug, fresh)",
+      "label": "Configure (CMake preset Debug)",
       "type": "shell",
       "command": "cmake",
-      "args": ["--fresh", "--preset", "Debug"],
+      "args": ["--preset", "Debug"],
       "problemMatcher": []
     },
     {
@@ -43,7 +43,20 @@
     {
       "label": "Reconfigure + Build",
       "dependsOrder": "sequence",
+      "dependsOn": ["Configure (CMake preset Debug)", "Build (CMake preset Debug)"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Clean + Fresh Configure + Build",
+      "dependsOrder": "sequence",
       "dependsOn": ["Clean (delete build)", "Configure (CMake preset Debug, fresh)", "Build (CMake preset Debug)"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Configure (CMake preset Debug, fresh)",
+      "type": "shell",
+      "command": "cmake",
+      "args": ["--fresh", "--preset", "Debug"],
       "problemMatcher": []
     },
     {

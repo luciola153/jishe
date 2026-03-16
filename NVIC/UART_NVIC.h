@@ -2,29 +2,29 @@
 #ifndef __UART_NVIC_H__
 #define __UART_NVIC_H__
 
-#include "uart_execute.h"
+#include "stdint.h"
 #include "usart.h"
 
 #define RX_BUFFER_SIZE 256
 
 typedef struct
 {
-    uint8_t Rx[RX_BUFFER_SIZE];         // �� ���������� timer.c �ж�
-    uint8_t Rx2[RX_BUFFER_SIZE];        // ���ջ��棨DMA �����ã�
-    uint8_t number;                     // ���ݾɴ���
-    uint16_t number_finall;             // ʵ��֡����
-    volatile uint8_t rx_finall_flag;    // ֡��ɱ�־
-    volatile uint8_t rx_finall_protect; // ���ظ��ύ����
+    uint8_t Rx[RX_BUFFER_SIZE];         // ← 保留！用于 timer.c 判断
+    uint8_t Rx2[RX_BUFFER_SIZE];        // 接收缓存（DMA 解析用）
+    uint8_t number;                     // 兼容旧代码
+    uint16_t number_finall;             // 实际帧长度
+    volatile uint8_t rx_finall_flag;    // 帧完成标志
+    volatile uint8_t rx_finall_protect; // 防重复提交发送
 } Serial_RxPacket;
 
-// ֡״̬��
+// 帧状态机
 typedef enum
 {
     WAIT_FRAME_HEAD = 0,
     WAIT_FRAME_DATA
 } FrameState;
 
-// �ⲿ������ÿ�����ڶ���
+// 外部声明：每个串口独立
 extern Serial_RxPacket RXdata[4];   // USART1
 extern Serial_RxPacket RXdata_2[4]; // USART2
 extern Serial_RxPacket RXdata_3[4]; // USART3
@@ -39,7 +39,7 @@ extern FrameState uart4_frame_state;
 extern FrameState uart5_frame_state;
 extern FrameState uart6_frame_state;
 
-// DMA ���ջ�����
+// DMA 接收缓冲区
 extern uint8_t dma_rx_buf1[RX_BUFFER_SIZE];
 extern uint8_t dma_rx_buf2[RX_BUFFER_SIZE];
 extern uint8_t dma_rx_buf3[RX_BUFFER_SIZE];
@@ -47,7 +47,7 @@ extern uint8_t dma_rx_buf4[RX_BUFFER_SIZE];
 extern uint8_t dma_rx_buf5[RX_BUFFER_SIZE];
 extern uint8_t dma_rx_buf6[RX_BUFFER_SIZE];
 
-// ��������
+// 函数声明
 void UART_DMA_Init(void);
 void UART_IDLE_Callback(UART_HandleTypeDef *huart, uint8_t *buf, uint16_t size);
 void parse_uart_frames(void);

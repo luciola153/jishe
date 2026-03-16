@@ -48,16 +48,19 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
+    hardware/APP_MAIN.c
+    hardware/bsp_motor.c
+    hardware/Emm_V5.c
+    hardware/normal_motor.c
+    hardware/task_execute.c
+    hardware/OLED.c
+    hardware/OLED_Data.c
+    NVIC/UART_NVIC.c
+    NVIC/uart_execute.c
+    NVIC/timer.c
     sys/system.c
     sys/sys.c
     sys/delay.c
-    hardware/OLED.c
-    hardware/OLED_Data.c
-    NVIC/timer.c
-    NVIC/UART_NVIC.c
-    NVIC/uart_execute.c
-    hardware/APP_MAIN.c
-    hardware/task_execute.c
 )
 
 # Add include paths
